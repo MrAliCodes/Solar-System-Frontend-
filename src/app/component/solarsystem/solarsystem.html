@@ -1,0 +1,541 @@
+<div class="solar-app">
+
+  <!-- HEADER -->
+  <header class="topbar">
+
+    <div class="brand">
+      <div class="brand-icon">✦</div>
+
+      <div>
+        <h1>ASTRA SPACE</h1>
+        <span>SOLAR SYSTEM EXPLORER</span>
+      </div>
+    </div>
+
+    <div class="header-status">
+      <span class="status-dot" [class.active]="isLive"></span>
+      {{ isLive ? 'JPL DATA CONNECTED' : 'WAITING FOR DATA' }}
+    </div>
+
+    <button
+      class="refresh-btn"
+      (click)="loadPositions()"
+      [disabled]="loading">
+
+      {{ loading ? 'Loading...' : '↻ Refresh Data' }}
+
+    </button>
+
+  </header>
+
+  <!-- MAIN LAYOUT -->
+  <main class="main-layout">
+
+    <!-- SOLAR SYSTEM -->
+    <section class="visual-section">
+
+      <div class="scene-heading">
+
+        <div>
+          <span class="eyebrow">DEEP SPACE OBSERVATORY</span>
+          <h2>Explore Our Solar System</h2>
+          <p>Eight planets. One star. A universe of discovery.</p>
+        </div>
+
+        <div class="data-badge">
+          <span>●</span> 3D INTERACTIVE
+        </div>
+
+      </div>
+
+      <!-- THREE JS CANVAS -->
+      <div class="canvas-container" #canvasContainer>
+
+        <div
+          #solarCanvas
+          class="solar-canvas">
+        </div>
+
+        <!-- FULL SCREEN BUTTON -->
+        <button
+          type="button"
+          class="fullscreen-btn"
+          (click)="toggleFullscreen()">
+
+          <span>⛶</span>
+          {{ isFullscreen ? 'Exit Full Screen' : 'Full Screen' }}
+
+        </button>
+
+        <div class="canvas-overlay">
+          <span>DRAG TO ROTATE</span>
+          <span>SCROLL TO ZOOM</span>
+          <span>CLICK A PLANET</span>
+        </div>
+
+        <!-- LOADING -->
+        <div class="loading-overlay" *ngIf="loading">
+          <div class="loader"></div>
+          <p>Loading planetary data...</p>
+        </div>
+
+        <!-- ERROR -->
+        <div class="error-overlay" *ngIf="errorMessage">
+          <p>{{ errorMessage }}</p>
+
+          <button (click)="loadPositions()">
+            Try Again
+          </button>
+        </div>
+
+      </div>
+
+      <!-- PLANET BUTTONS -->
+      <div class="planet-list">
+
+        <button
+          class="planet-button"
+          *ngFor="let planet of [
+            'Mercury',
+            'Venus',
+            'Earth',
+            'Mars',
+            'Jupiter',
+            'Saturn',
+            'Uranus',
+            'Neptune'
+          ]"
+          [class.selected]="selectedPlanet === planet"
+          (click)="selectPlanet(planet)">
+
+          <span
+            class="planet-dot"
+            [ngClass]="planet.toLowerCase()">
+          </span>
+
+          {{ planet }}
+
+        </button>
+
+      </div>
+
+      <div class="selection-hint">
+        <span>✦</span>
+        Select any planet to zoom in and explore its natural moons.
+      </div>
+
+    </section>
+
+    <!-- PLANET SIDEBAR -->
+    <aside class="sidebar">
+
+      <div class="sidebar-heading">
+
+        <span class="eyebrow">PLANET INFORMATION</span>
+
+        <h2>{{ selectedPlanet }}</h2>
+
+        <p>{{ selectedInfo.description }}</p>
+
+      </div>
+
+      <!-- PLANET PREVIEW -->
+      <div class="planet-preview">
+
+        <div class="preview-glow"></div>
+
+        <div
+          class="preview-planet"
+          [ngClass]="selectedPlanet.toLowerCase()">
+        </div>
+
+      </div>
+
+      <!-- SCIENTIFIC DATA -->
+      <div class="information-section">
+
+        <h3>SCIENTIFIC DATA</h3>
+
+        <div class="info-row">
+          <span>Diameter</span>
+          <strong>{{ selectedInfo.diameter }}</strong>
+        </div>
+
+        <div class="info-row">
+          <span>Mean distance from Sun</span>
+          <strong>{{ selectedInfo.distance }}</strong>
+        </div>
+
+        <div class="info-row">
+          <span>Total known moons</span>
+          <strong>{{ totalMoons }}</strong>
+        </div>
+
+        <div class="info-row">
+          <span>Major moons in explorer</span>
+          <strong>
+            {{ loadingMoons ? 'Loading...' : majorMoons }}
+          </strong>
+        </div>
+
+        <div class="info-row">
+          <span>Orbital period</span>
+          <strong>{{ selectedInfo.orbitalPeriod }}</strong>
+        </div>
+
+        <div class="info-row">
+          <span>Current JPL distance</span>
+
+          <strong>
+            {{
+              selectedPositionAu !== null
+                ? (selectedPositionAu | number:'1.3-3') + ' AU'
+                : 'Not loaded'
+            }}
+          </strong>
+        </div>
+
+      </div>
+
+      <!-- LIVE DATA -->
+      <div class="data-section">
+
+        <h3>LIVE DATA STATUS</h3>
+
+        <div class="data-row">
+          <span>Connected planets</span>
+          <strong>{{ totalPlanets }}/8</strong>
+        </div>
+
+        <div class="data-row">
+          <span>Data source</span>
+          <strong>NASA / JPL</strong>
+        </div>
+
+        <div class="data-row">
+          <span>Last update</span>
+          <strong>{{ lastUpdated || 'Waiting...' }}</strong>
+        </div>
+
+      </div>
+
+      <!-- NOTICE -->
+      <div class="notice">
+
+        <span>ⓘ</span>
+
+        <p>
+          Planet sizes and displayed distances are scaled for visualization.
+          JPL positions represent the retrieved observation epoch.
+          Total known moons represent known natural satellites.
+          Explorer moons represent the selected moon records returned by
+          the project API.
+        </p>
+
+      </div>
+
+    </aside>
+
+    <!-- MOON EXPLORER -->
+    <section class="moon-section">
+
+      <!-- MOON HEADING -->
+      <div class="moon-heading">
+
+        <div>
+          <span class="eyebrow">✦ NATURAL SATELLITES</span>
+
+          <h2>Moon Explorer</h2>
+
+          <p>
+            Discover the natural satellites orbiting {{ selectedPlanet }}.
+            Explore available moons and view their NASA/JPL scientific data.
+          </p>
+        </div>
+
+        <div class="moon-heading-planet">
+          <span class="moon-heading-orbit">◌</span>
+          <span>{{ selectedPlanet }}</span>
+          <small>SELECTED PLANET</small>
+        </div>
+
+      </div>
+
+      <!-- MOON STATISTICS -->
+      <div class="moon-summary">
+
+        <!-- TOTAL KNOWN -->
+        <div class="moon-summary-card total-moons-card">
+
+          <div class="summary-icon">
+            <span>✦</span>
+          </div>
+
+          <div class="summary-content">
+
+            <span class="summary-label">
+              TOTAL KNOWN MOONS
+            </span>
+
+            <strong>{{ totalMoons }}</strong>
+
+            <small>
+              All known natural satellites of {{ selectedPlanet }}
+            </small>
+
+          </div>
+
+          <div class="summary-decoration">✧</div>
+
+        </div>
+
+        <!-- MAJOR MOONS -->
+        <div class="moon-summary-card major-moons-card">
+
+          <div class="summary-icon">
+            <span>◉</span>
+          </div>
+
+          <div class="summary-content">
+
+            <span class="summary-label">
+              MAJOR MOONS IN EXPLORER
+            </span>
+
+            <strong>
+              {{ loadingMoons ? '...' : majorMoons }}
+            </strong>
+
+            <small>
+              Moon records available to explore in this project
+            </small>
+
+          </div>
+
+          <div class="summary-decoration">✧</div>
+
+        </div>
+
+      </div>
+
+      <!-- EXPLANATION -->
+      <div class="moon-info-note">
+
+        <span>ⓘ</span>
+
+        <p>
+          <strong>Total Known Moons</strong> shows the known natural
+          satellites of this planet.
+          <strong>Major Moons in Explorer</strong> shows how many moon
+          records are currently available in this explorer.
+        </p>
+
+      </div>
+
+      <!-- MOON LIST LOADING -->
+      <div class="moon-loading" *ngIf="loadingMoons">
+
+        <div class="loader"></div>
+
+        <p>
+          Scanning {{ selectedPlanet }} moon records...
+        </p>
+
+      </div>
+
+      <!-- MOON LIST ERROR -->
+      <div
+        class="moon-error"
+        *ngIf="!loadingMoons && moonsError">
+
+        <span>⚠</span>
+        {{ moonsError }}
+
+      </div>
+
+      <!-- NO MOONS -->
+      <div
+        class="no-moons"
+        *ngIf="!loadingMoons && !moonsError && moons.length === 0">
+
+        <span class="empty-moon-icon">◌</span>
+
+        <h3>
+          {{ totalMoons === 0 ? 'No Natural Moons' : 'No Explorer Records Available' }}
+        </h3>
+
+        <p *ngIf="totalMoons === 0">
+          {{ selectedPlanet }} has no known natural moons.
+        </p>
+
+        <p *ngIf="totalMoons > 0">
+          {{ selectedPlanet }} has {{ totalMoons }} known moons,
+          but no selected moon records were returned by the API.
+        </p>
+
+      </div>
+
+      <!-- MOON LIST -->
+      <div
+        class="moon-grid"
+        *ngIf="!loadingMoons && moons.length > 0">
+
+        <button
+          class="moon-card"
+          *ngFor="let moon of moons"
+          [class.selected]="selectedMoon?.name === moon.name"
+          (click)="selectMoon(moon)">
+
+          <div class="moon-icon">
+            <div class="moon-sphere"></div>
+          </div>
+
+          <div class="moon-card-info">
+            <h3>{{ moon.name }}</h3>
+            <span>Orbiting {{ moon.parentPlanet }}</span>
+          </div>
+
+          <span class="moon-arrow">↗</span>
+
+        </button>
+
+      </div>
+
+      <!-- SELECTED MOON DATA -->
+      <div
+        class="selected-moon-data"
+        *ngIf="selectedMoon || loadingMoonVector">
+
+        <div class="selected-moon-heading">
+
+          <div>
+
+            <span class="eyebrow">✦ SELECTED SATELLITE</span>
+
+            <h3>
+              {{ selectedMoon?.name || 'Loading Moon...' }}
+            </h3>
+
+            <p>
+              Orbiting {{ selectedMoon?.parentPlanet || selectedPlanet }}
+            </p>
+
+          </div>
+
+          <span class="jpl-badge">
+            NASA / JPL
+          </span>
+
+        </div>
+
+        <!-- VECTOR LOADING -->
+        <div *ngIf="loadingMoonVector" class="moon-loading">
+
+          <div class="loader"></div>
+
+          <p>Retrieving JPL moon vectors...</p>
+
+        </div>
+
+        <!-- VECTOR ERROR -->
+        <div
+          *ngIf="moonError && !loadingMoonVector"
+          class="moon-error">
+
+          {{ moonError }}
+
+        </div>
+
+        <!-- MOON SCIENTIFIC DATA -->
+        <div
+          *ngIf="selectedMoonPosition && !loadingMoonVector"
+          class="moon-data-grid">
+
+          <div class="moon-data-card">
+            <span>POSITION X</span>
+
+            <strong>
+              {{ selectedMoonPosition.xKm | number:'1.2-2' }}
+            </strong>
+
+            <small>KM</small>
+          </div>
+
+          <div class="moon-data-card">
+            <span>POSITION Y</span>
+
+            <strong>
+              {{ selectedMoonPosition.yKm | number:'1.2-2' }}
+            </strong>
+
+            <small>KM</small>
+          </div>
+
+          <div class="moon-data-card">
+            <span>POSITION Z</span>
+
+            <strong>
+              {{ selectedMoonPosition.zKm | number:'1.2-2' }}
+            </strong>
+
+            <small>KM</small>
+          </div>
+
+          <div class="moon-data-card">
+            <span>VELOCITY X</span>
+
+            <strong>
+              {{ selectedMoonPosition.velocityXKmPerSecond | number:'1.3-3' }}
+            </strong>
+
+            <small>KM/S</small>
+          </div>
+
+          <div class="moon-data-card">
+            <span>VELOCITY Y</span>
+
+            <strong>
+              {{ selectedMoonPosition.velocityYKmPerSecond | number:'1.3-3' }}
+            </strong>
+
+            <small>KM/S</small>
+          </div>
+
+          <div class="moon-data-card">
+            <span>VELOCITY Z</span>
+
+            <strong>
+              {{ selectedMoonPosition.velocityZKmPerSecond | number:'1.3-3' }}
+            </strong>
+
+            <small>KM/S</small>
+          </div>
+
+          <div class="moon-epoch">
+            <span>JPL OBSERVATION EPOCH</span>
+
+            <strong>
+              {{ selectedMoonPosition.epochUtc }}
+            </strong>
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+
+    <span>ASTRA SPACE © 2026</span>
+
+    <span>NASA / JPL HORIZONS DATA</span>
+
+    <span>BUILT WITH ANGULAR & THREE.JS</span>
+
+  </footer>
+
+</div>
